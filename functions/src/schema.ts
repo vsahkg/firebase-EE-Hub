@@ -82,6 +82,7 @@ export const APP_TABLES: Record<string, TableDef> = {
       { name: 'parentEmail', type: 'email' },
       { name: 'subject', type: 'text', label: 'EE subject', table: false, form: false },
       { name: 'interdisciplinary', type: 'checkbox', label: 'Interdisciplinary EE', table: false, form: false },
+      { name: 'interdisciplinarySubject', type: 'text', label: 'Second subject', table: false, form: false },
     ],
   },
   staffUsers: {
@@ -162,6 +163,8 @@ export const APP_TABLES: Record<string, TableDef> = {
       { name: 'Anchor_Date', type: 'date', table: false },
       { name: 'supervisorId', type: 'email' },
       { name: 'subject', type: 'text' },
+      { name: 'interdisciplinary', type: 'checkbox', label: 'Interdisciplinary EE', table: false, form: false },
+      { name: 'interdisciplinarySubject', type: 'text', label: 'Second subject', table: false, form: false },
       { name: 'latestMilestone', type: 'text' },
       { name: 'EEFolder', type: 'text', table: false },
       { name: 'EEDoc', type: 'text', table: false },

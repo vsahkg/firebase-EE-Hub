@@ -458,10 +458,16 @@ test('interdisciplinary selection persists on workspace and publishes to the stu
   await commitAllocations(app, '2026');
   assert.equal((await app.store.getMember('2026', JANE))?.interdisciplinary, true);
   assert.equal((await app.store.getMember('2026', JANE))?.Interdisciplinary, true);
+  assert.equal((await app.store.getMember('2026', JANE))?.interdisciplinarySubject, 'Theatre');
   assert.equal((await app.store.getMember('2026', JANE))?.InterdisciplinarySubject, 'Theatre');
   assert.equal((await app.store.get(COLLECTIONS.studentUsers, JANE))?.Interdisciplinary, true);
   assert.equal((await app.store.get(COLLECTIONS.studentUsers, JANE))?.interdisciplinary, true);
+  assert.equal((await app.store.get(COLLECTIONS.studentUsers, JANE))?.interdisciplinarySubject, 'Theatre');
   assert.equal((await app.store.get(COLLECTIONS.studentUsers, JANE))?.InterdisciplinarySubject, 'Theatre');
+  const publishedHome = await getStudentHome({ store: app.store, email: JANE, timeZone: 'Asia/Hong_Kong' });
+  assert.equal(publishedHome.interdisciplinary, true);
+  assert.equal(publishedHome.interdisciplinarySubject, 'Theatre');
+  assert.equal(publishedHome.subject, 'History');
   const storedToken = (await app.store.listTokens('2026')).find((token) => token.allocatedTo === JANE);
   assert.equal(Object.hasOwn(storedToken || {}, 'interdisciplinary'), false);
   const board = await listCohortTokens(app, '2026');

@@ -25,6 +25,8 @@ export interface Placement {
   studentNumber: string;
   hrm: string;
   subject: string;
+  interdisciplinary: boolean;
+  interdisciplinarySubject: string;
   supervisorId: string;
   anchor: string;
   folder: string;
@@ -67,6 +69,31 @@ export function allocatedSubject(member: Doc | null | undefined, profile?: Doc |
   return text(member?.subject) || text(profile?.subject);
 }
 
+function ownedValue(record: Doc | null | undefined, keys: string[]): unknown {
+  if (!record) return undefined;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+    const value = record[key];
+    if (value === '' || value === null || value === undefined) continue;
+    return value;
+  }
+  return undefined;
+}
+
+/** Cohort member wins. The student profile is the fallback after publish. */
+export function placementInterdisciplinary(member?: Doc | null, profile?: Doc | null): boolean {
+  const memberValue = ownedValue(member, ['interdisciplinary', 'Interdisciplinary']);
+  if (memberValue !== undefined) return toBoolean(memberValue);
+  return toBoolean(ownedValue(profile, ['interdisciplinary', 'Interdisciplinary']));
+}
+
+/** Second subject is shown only when the essay is tagged interdisciplinary. */
+export function placementInterdisciplinarySubject(member?: Doc | null, profile?: Doc | null): string {
+  if (!placementInterdisciplinary(member, profile)) return '';
+  return text(ownedValue(member, ['interdisciplinarySubject', 'InterdisciplinarySubject']))
+    || text(ownedValue(profile, ['interdisciplinarySubject', 'InterdisciplinarySubject']));
+}
+
 export function placementFromMember(cohortId: string, record: Doc, profile?: Doc | null): Placement {
   const email = studentLoginId(record);
   return {
@@ -79,6 +106,8 @@ export function placementFromMember(cohortId: string, record: Doc, profile?: Doc
     studentNumber: canonicalStudentNumber(record),
     hrm: text(record.HRM),
     subject: allocatedSubject(record, profile),
+    interdisciplinary: placementInterdisciplinary(record, profile),
+    interdisciplinarySubject: placementInterdisciplinarySubject(record, profile),
     supervisorId: normalizeEmail(record.supervisorId),
     anchor: dateOnlyValue(record.Anchor_Date),
     folder: text(record.EEFolder),

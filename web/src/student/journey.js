@@ -1,6 +1,6 @@
 import { callServer, markSync, runMutation } from '../shared/api.js';
 import { showError, showSuccess } from '../shared/feedback.js';
-import { escapeHtml, hexColour, milestoneDueLabel, milestoneOwnerTag, shortDate, textCompare } from '../shared/html.js';
+import { escapeHtml, hexColour, milestoneOwnerTag, textCompare } from '../shared/html.js';
 import { state } from '../shared/state.js';
 import {
   milestoneDescriptionText,
@@ -13,6 +13,7 @@ import {
   systemItemFor,
 } from './home.js';
 import { bindFormButtons, openMilestoneEditor } from './milestones.js';
+import { dateParts } from './rotary.js';
 
 export function journeyOverview(home) {
   const current = nextIncomplete(home);
@@ -71,9 +72,17 @@ export function phaseRangeLabel(dates) {
   return start.month + ' ' + start.year + ' – ' + end.month + ' ' + end.year;
 }
 
+/** Weekday, day, and month, for example Mon 14 Dec. */
 export function journeyDayLabel(value) {
-  const full = shortDate(value);
-  return full ? full.replace(/\s+\d{4}$/, '') : '';
+  const parts = dateParts(value);
+  if (!parts) return '';
+  return parts.weekday + ' ' + parts.day + ' ' + parts.label;
+}
+
+export function journeyWhenLabel(date, time) {
+  const day = journeyDayLabel(date);
+  if (!day) return '';
+  return day + (time ? ' · ' + String(time) + ' HKT' : '');
 }
 
 export function phaseCardAttrs(phase) {
@@ -100,9 +109,9 @@ export function renderJourneyHero(phases) {
     const range = phaseRangeLabel(phase.milestones.map(function(milestone) { return milestone.due; }));
     const marks = phase.milestones.length ? phase.milestones.map(function(milestone) {
       const status = milestone.done ? 'Done' : (milestone.here ? 'Current step' : 'Not done yet');
-      const when = milestoneDueLabel(milestone.due, milestone.dueTime);
+      const when = journeyWhenLabel(milestone.due, milestone.dueTime);
       const label = milestone.title + (milestone.owner ? ', owner: ' + milestone.owner : '') + (when ? ', ' + when : '') + ', ' + status + '. Show this phase on the journey.';
-      return `<li><button type="button" class="ms-hit" data-open-phase="${escapeHtml(phase.id)}" aria-label="${escapeHtml(label)}"><span class="ms-date">${escapeHtml(journeyDayLabel(milestone.due))}${milestone.dueTime ? ' ' + escapeHtml(milestone.dueTime) : ''}</span><span class="ms-mark-wrap">${milestoneMark(milestone)}</span><span class="ms-label">${escapeHtml(milestone.title)} ${milestoneOwnerTag(milestone.owner)}</span></button></li>`;
+      return `<li><button type="button" class="ms-hit" data-open-phase="${escapeHtml(phase.id)}" aria-label="${escapeHtml(label)}"><span class="ms-date">${escapeHtml(when)}</span><span class="ms-mark-wrap">${milestoneMark(milestone)}</span><span class="ms-label">${escapeHtml(milestone.title)} ${milestoneOwnerTag(milestone.owner)}</span></button></li>`;
     }).join('') : '<li class="muted">No milestones</li>';
     const card = phaseCardAttrs(phase);
     const style = (card.style ? card.style + ';' : '') + '--span:' + Math.max(phase.milestones.length, 1);
@@ -111,7 +120,7 @@ export function renderJourneyHero(phases) {
   const compact = phases.length ? `<ol class="compact-path">${phases.map(function(phase) {
     const dots = phase.milestones.map(function(milestone) {
       const stateClass = milestone.done ? 'done' : (milestone.here ? 'here' : '');
-      return `<i class="cmark ${stateClass}" title="${escapeHtml(milestone.title + (milestone.owner ? ' · ' + milestone.owner : '') + (milestone.due ? ' · ' + milestoneDueLabel(milestone.due, milestone.dueTime) : '') + (milestone.done ? ' · Done' : (milestone.here ? ' · Current' : '')))}"></i>`;
+      return `<i class="cmark ${stateClass}" title="${escapeHtml(milestone.title + (milestone.owner ? ' · ' + milestone.owner : '') + (milestone.due ? ' · ' + journeyWhenLabel(milestone.due, milestone.dueTime) : '') + (milestone.done ? ' · Done' : (milestone.here ? ' · Current' : '')))}"></i>`;
     }).join('');
     const summary = phase.title + ', ' + phase.doneCount + ' of ' + phase.milestones.length + ' done. Show this phase on the journey.';
     return `<li class="compact-phase${phase.complete ? ' done' : ''}${phase.here ? ' here' : ''}"><button type="button" data-open-phase="${escapeHtml(phase.id)}" aria-label="${escapeHtml(summary)}"><span class="compact-marks">${dots}</span><span class="compact-label">${escapeHtml(phase.title)}</span></button></li>`;
@@ -220,7 +229,7 @@ export function journeyHereCard(home, current, phaseTitle, zoom, currentPhaseId)
   const shownTitle = milestoneTitleText(current.template, item);
   const shownPhase = milestonePhaseId(current.template, item);
   const title = phaseTitle[shownPhase] || shownPhase;
-  const due = item ? milestoneDueLabel(item.DueDate, item.DueTime) : '';
+  const due = item ? journeyWhenLabel(item.DueDate, item.DueTime) : '';
   const canCheck = milestoneWritable(home, item, current.template);
   const actions = journeyActions(item, current.template, home);
   const check = journeyCheck(item, 'Mark ' + shownTitle + ' done', canCheck, current.template.milestoneId);
@@ -285,7 +294,7 @@ export function renderJourneyMilestone(home, template, item, current) {
   const status = item ? item.Status : 'Pending';
   const isHere = current && current.template.milestoneId === template.milestoneId && status !== 'Completed';
   const canAct = milestoneWritable(home, item, template);
-  const due = item ? milestoneDueLabel(item.DueDate, item.DueTime) : '';
+  const due = item ? journeyWhenLabel(item.DueDate, item.DueTime) : '';
   const closed = template.type === 'form' && item && item.formOpen === false ? ' · Form closed' : '';
   const check = journeyCheck(item, 'Mark ' + title + ' done', canAct, template.milestoneId);
   const edit = milestoneEditButton(home, item, title, template);
@@ -304,7 +313,7 @@ export function renderJourneyTodo(item) {
   const check = journeyCheck(item, 'Mark ' + (item.Title || 'to-do') + ' done', writable);
   const key = 'todo:' + item.TaskId;
   const expanded = !!state.journeyExpanded[key];
-  return `<li class="step todo ${item.Status === 'Completed' ? 'done' : ''}" data-journey-disclosure data-task-id="${escapeHtml(item.TaskId)}" data-creator-type="Student">${check}<div><h3 class="journey-step-heading"><button type="button" class="journey-step-toggle" data-journey-toggle="${escapeHtml(key)}" aria-expanded="${expanded}"><span class="journey-step-title">${escapeHtml(item.Title)}</span><span class="muted">To-do${due ? ' · ' + escapeHtml(shortDate(due)) : ''}</span><span class="journey-step-chevron" aria-hidden="true"></span></button></h3><div data-journey-details${expanded ? '' : ' hidden'}>${item.Description && !editing ? `<p class="muted">${escapeHtml(item.Description)}</p>` : ''}${editing ? `<div class="todo-edit"><input data-todo-title value="${escapeHtml(item.Title)}" maxlength="240" aria-label="To-do title"><textarea data-todo-description aria-label="To-do note">${escapeHtml(item.Description || '')}</textarea><input type="date" data-todo-date value="${escapeHtml(due)}" aria-label="To-do date"><div class="step-actions"><button type="button" class="button" data-save-todo="${escapeHtml(item.TaskId)}">Save</button><button type="button" class="button secondary" data-close-todo>Close</button></div></div>` : actions}</div></div></li>`;
+  return `<li class="step todo ${item.Status === 'Completed' ? 'done' : ''}" data-journey-disclosure data-task-id="${escapeHtml(item.TaskId)}" data-creator-type="Student">${check}<div><h3 class="journey-step-heading"><button type="button" class="journey-step-toggle" data-journey-toggle="${escapeHtml(key)}" aria-expanded="${expanded}"><span class="journey-step-title">${escapeHtml(item.Title)}</span><span class="muted">To-do${due ? ' · ' + escapeHtml(journeyDayLabel(due)) : ''}</span><span class="journey-step-chevron" aria-hidden="true"></span></button></h3><div data-journey-details${expanded ? '' : ' hidden'}>${item.Description && !editing ? `<p class="muted">${escapeHtml(item.Description)}</p>` : ''}${editing ? `<div class="todo-edit"><input data-todo-title value="${escapeHtml(item.Title)}" maxlength="240" aria-label="To-do title"><textarea data-todo-description aria-label="To-do note">${escapeHtml(item.Description || '')}</textarea><input type="date" data-todo-date value="${escapeHtml(due)}" aria-label="To-do date"><div class="step-actions"><button type="button" class="button" data-save-todo="${escapeHtml(item.TaskId)}">Save</button><button type="button" class="button secondary" data-close-todo>Close</button></div></div>` : actions}</div></div></li>`;
 }
 
 export function journeyActions(item, template, home) {

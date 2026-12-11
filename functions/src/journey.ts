@@ -38,7 +38,7 @@ function dueTime(value: string) {
 export async function getStudentHome(app: App) {
   const user = await requireUser(app, 'VIEW_STUDENT_HOME');
   if (user.role !== 'student') return deny(app, user, 'VIEW_STUDENT_HOME', 'Student access required.');
-  const placement = await findCurrentPlacement(app, user.email) || { cohortId: '', displayName: user.displayName, email: user.email, studentEmail: user.email, subject: '', supervisorId: '', hrm: '', anchor: '', folder: '', doc: '', rppf: '', poster: '', surname: '', firstName: '', studentNumber: '' };
+  const placement = await findCurrentPlacement(app, user.email) || { cohortId: '', displayName: user.displayName, email: user.email, studentEmail: user.email, subject: '', interdisciplinary: false, interdisciplinarySubject: '', supervisorId: '', hrm: '', anchor: '', folder: '', doc: '', rppf: '', poster: '', surname: '', firstName: '', studentNumber: '' };
   const phases = await readPhases(app, placement.cohortId);
   const templates = orderTemplates(await readTemplates(app, placement.cohortId), phases).map((template) => ({
     ...template,
@@ -58,6 +58,8 @@ export async function getStudentHome(app: App) {
     email: user.email,
     cohort: placement.cohortId || '',
     subject: placement.subject || '',
+    interdisciplinary: placement.interdisciplinary === true,
+    interdisciplinarySubject: placement.interdisciplinary === true ? (placement.interdisciplinarySubject || '') : '',
     supervisorId,
     supervisorName: profiles.names[supervisorId] || '',
     bookingUrl: bookingUrlFrom(profiles.booking[supervisorId] || ''),
@@ -286,6 +288,8 @@ export async function getStaffStudentHome(app: App, studentEmail: unknown, cohor
     email: context.email,
     cohort,
     subject: roster.subject || '',
+    interdisciplinary: roster.interdisciplinary === true,
+    interdisciplinarySubject: roster.interdisciplinary === true ? (roster.interdisciplinarySubject || '') : '',
     supervisorId,
     supervisorName: profiles.names[supervisorId] || '',
     bookingUrl: bookingUrlFrom(profiles.booking[supervisorId] || ''),

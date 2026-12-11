@@ -1,6 +1,6 @@
 import { COLLECTIONS } from './schema';
 import { Store } from './store';
-import { Doc, normalizeEmail, text } from './util';
+import { Doc, normalizeEmail, text, toBoolean } from './util';
 
 /** Google account used to sign in. Primary key across student records. */
 export const STUDENT_ID_FIELD = 'StudentId';
@@ -83,13 +83,38 @@ export async function syncStudentUserFromMember(store: Store, member: Doc): Prom
   delete next[LEGACY_STUDENT_NUMBER_FIELD];
   delete next[LEGACY_STUDENT_EMAIL_FIELD];
   if (hasOwn(member, 'subject')) next.subject = text(member.subject);
+  if (hasOwn(member, 'interdisciplinary') || hasOwn(member, 'Interdisciplinary')) {
+    const flag = hasOwn(member, 'interdisciplinary') ? member.interdisciplinary : member.Interdisciplinary;
+    next.interdisciplinary = toBoolean(flag);
+  }
+  if (hasOwn(member, 'interdisciplinarySubject') || hasOwn(member, 'InterdisciplinarySubject')) {
+    next.interdisciplinarySubject = hasOwn(member, 'interdisciplinarySubject')
+      ? text(member.interdisciplinarySubject)
+      : text(member.InterdisciplinarySubject);
+  }
   await store.set(COLLECTIONS.studentUsers, studentId, next);
   return true;
 }
 
-/** Keep a published EE subject when a sheet row does not include that column. */
+function storedValue(record: Doc | null | undefined, key: string, legacy = ''): unknown {
+  if (!record) return undefined;
+  if (hasOwn(record, key) && record[key] !== '' && record[key] !== null && record[key] !== undefined) return record[key];
+  if (legacy && hasOwn(record, legacy) && record[legacy] !== '' && record[legacy] !== null && record[legacy] !== undefined) return record[legacy];
+  return undefined;
+}
+
+function keepMissingPublished(next: Doc, incoming: Doc, previous: Doc | null | undefined, key: string, legacy: string, asBoolean: boolean) {
+  if (hasOwn(incoming, key)) return;
+  const value = storedValue(previous, key, legacy);
+  if (value === undefined) return;
+  next[key] = asBoolean ? toBoolean(value) : text(value);
+}
+
+/** Keep published subject and interdisciplinary fields when a sheet row omits those columns. */
 export function keepPublishedSubject(incoming: Doc, previous: Doc | null | undefined): Doc {
-  if (hasOwn(incoming, 'subject')) return incoming;
-  if (!previous || !hasOwn(previous, 'subject')) return incoming;
-  return { ...incoming, subject: text(previous.subject) };
+  const next = { ...incoming };
+  keepMissingPublished(next, incoming, previous, 'subject', '', false);
+  keepMissingPublished(next, incoming, previous, 'interdisciplinarySubject', 'InterdisciplinarySubject', false);
+  keepMissingPublished(next, incoming, previous, 'interdisciplinary', 'Interdisciplinary', true);
+  return next;
 }

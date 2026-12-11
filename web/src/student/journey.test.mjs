@@ -48,7 +48,8 @@ test('student owner filter hides other milestone owners in both journey views', 
 
 test('milestone due time is shown when present', () => {
   state.journeyExpanded = {};
-  assert.match(renderJourneyMilestone(home, template, { ...item, DueDate: '2027-01-02', DueTime: '15:30' }, null), /2 Jan 2027 · 15:30 HKT/);
+  assert.match(renderJourneyMilestone(home, template, { ...item, DueDate: '2027-01-02', DueTime: '15:30' }, null), /Sat 2 Jan · 15:30 HKT/);
+  assert.match(renderJourneyMilestone(home, template, { ...item, DueDate: '2026-12-14' }, null), /Mon 14 Dec/);
   assert.doesNotMatch(renderJourneyMilestone(home, template, { ...item, DueDate: '2027-01-02' }, null), /HKT/);
 });
 

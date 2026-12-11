@@ -42,7 +42,7 @@ export function previewPage(value) {
 export function studentViewsForPage(page) {
   const views = {
     0: ['document'],
-    1: ['document', 'journey'],
+    1: ['journey'],
     2: ['journey'],
     3: ['supervisor'],
     4: ['document', 'supervisor'],
@@ -107,6 +107,7 @@ export function titleCarouselHtml(page, pages) {
 /**
  * Strip offset in stage-widths. Negative moves content left.
  * `strip` order is document | journey | calendar | meetings | chat.
+ * Page 1 is a full journey page and does not use this offset.
  * `alt` order is meetings | chat | document | … used only while 3 and 4 trade places.
  * Settled page 4 is a separate order (chat | document) at offset 0, so this returns 0 for page 4 in strip mode.
  */
@@ -345,8 +346,8 @@ export function docCommentCardHtml(item) {
 let detachStage = null;
 
 /**
- * Stage arrows cycle 0→1→2→3→4→0. Desktop pages 1–3 share one strip.
- * 3↔4 reorders that strip and settles with chat at ⅓ and the document at ⅔.
+ * Stage arrows cycle 0→1→2→3→4→0. Page 0 is the document and page 1 is the journey.
+ * Desktop pages 2–3 share one strip. 3↔4 reorders that strip and settles with chat at ⅓ and the document at ⅔.
  * Mobile snaps one pane at a time.
  */
 export function bindEeStage(root, options) {
@@ -374,7 +375,7 @@ export function bindEeStage(root, options) {
   function markPanes() {
     const desktop = {
       0: ['doc'],
-      1: ['doc', 'journey'],
+      1: ['journey'],
       2: ['journey', 'calendar'],
       3: ['meetings', 'chat'],
       4: ['chat', 'doc'],
@@ -507,6 +508,14 @@ export function bindEeStage(root, options) {
     settled();
   }
 
+  function settleFull(next) {
+    clearStrip();
+    root.classList.remove('strip-mode');
+    root.setAttribute('data-page', String(next));
+    setTx(0, true);
+    settled();
+  }
+
   function applyPage() {
     if (isMobile()) {
       applyMobile();
@@ -518,12 +527,16 @@ export function bindEeStage(root, options) {
       settleStrip(4);
       return;
     }
-    if (next === 1 || next === 2 || next === 3) {
+    if (next === 0 || next === 1) {
+      settleFull(next);
+      return;
+    }
+    if (next === 2 || next === 3) {
       if (!prevStrip) {
         root.classList.add('strip-mode');
         clearStrip();
         root.setAttribute('data-page', String(next));
-        setTx(next === 1 ? 0 : stripOffsetPx(next, stageWidth(), 'strip'), true);
+        setTx(stripOffsetPx(next, stageWidth(), 'strip'), true);
         window.requestAnimationFrame(function() {
           window.requestAnimationFrame(function() {
             setTx(stripOffsetPx(next, stageWidth(), 'strip'), false);
@@ -677,13 +690,8 @@ export function bindEeStage(root, options) {
 
   syncMobile();
   if (isMobile()) applyMobile();
-  else if (page === 0) {
-    root.classList.remove('strip-mode');
-    clearStrip();
-    root.setAttribute('data-page', '0');
-    setTx(0, true);
-    settled();
-  } else settleStrip(page);
+  else if (page === 0 || page === 1) settleFull(page);
+  else settleStrip(page);
 
   const scope = stageScope();
   const prevBtn = scope.querySelector('[data-ee-prev]');
@@ -744,13 +752,8 @@ export function bindEeStage(root, options) {
     animating = false;
     if (wasMobile !== nowMobile) {
       if (nowMobile) applyMobile();
-      else if (page === 0) {
-        root.classList.remove('strip-mode');
-        clearStrip();
-        root.setAttribute('data-page', '0');
-        setTx(0, true);
-        settled();
-      } else settleStrip(page);
+      else if (page === 0 || page === 1) settleFull(page);
+      else settleStrip(page);
       return;
     }
     if (nowMobile) {
@@ -758,7 +761,7 @@ export function bindEeStage(root, options) {
       placeCarousel(true);
       return;
     }
-    if (page === 1 || page === 2 || page === 3) {
+    if (page === 2 || page === 3) {
       const mode = track.classList.contains('strip-alt') ? 'alt' : 'strip';
       setTx(stripOffsetPx(page, stageWidth(), mode), true);
     } else setTx(0, true);

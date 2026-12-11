@@ -1,6 +1,6 @@
 import { quietServer } from '../shared/api.js';
 import { docChipMarkup, paintDocChips } from '../shared/docChip.js';
-import { escapeHtml, milestoneDueLabel, milestoneOwnerTag } from '../shared/html.js';
+import { escapeHtml } from '../shared/html.js';
 import { loadingLine } from '../shared/loading.js';
 import { advanceScene, sameScene } from '../shared/scene.js';
 import { state } from '../shared/state.js';
@@ -9,10 +9,6 @@ import {
   bindStaffStudentChrome,
   bindUnreadNotices,
   loadStudentHome,
-  milestoneDescriptionText,
-  milestonePhaseId,
-  milestoneTitleText,
-  nextIncomplete,
   renderUnreadNotices,
   setStudentRepaint,
   staffStudentBar,
@@ -22,8 +18,7 @@ import { syncChatCommentsIfOpen } from './modules/communication.js';
 import { renderEssayEmbed } from './modules/document.js';
 import { modules } from './modules/registry.js';
 import { renderBooking } from './modules/supervisor.js';
-import { bindEeStage, dateParts, pageTitle, previewPage, settleVisiblePage, studentViewsForPage, titleCarouselHtml, visibleEePages } from './rotary.js';
-import { pathwayStage } from './stage.js';
+import { bindEeStage, pageTitle, previewPage, settleVisiblePage, studentViewsForPage, titleCarouselHtml, visibleEePages } from './rotary.js';
 import { paintStudentJourney } from './journey.js';
 
 export function renderStudentSection() {
@@ -92,51 +87,23 @@ function staffChrome(home) {
 }
 
 function documentPane(home, omitFrame) {
-  const essay = modules.document.render(home, { slot: 'primary', view: 'my-ee' });
+  const stats = modules.document.render(home, { slot: 'primary', view: 'my-ee' });
   return `<div class="ee-doc-scroll">
-      <div class="ee-home-chrome">${identityHtml(home)}${nextMilestoneHtml(home)}${renderUnreadNotices(home && home.unreadTickets)}${returnedNotice(home)}</div>
-      ${essay}
+      <div class="ee-home-chrome">${identityHtml(home)}${renderUnreadNotices(home && home.unreadTickets)}${returnedNotice(home)}</div>
+      ${stats}
       ${renderEssayEmbed(home, { omitFrame: omitFrame })}
-      <section class="section-gap ee-activity" id="my-activity" aria-label="Activity"></section>
     </div>`;
 }
 
 function identityHtml(home) {
-  const name = (home && (home.supervisorName || home.supervisorId)) || 'Not assigned yet';
+  const student = (home && home.displayName) || 'Student';
+  const supervisor = (home && (home.supervisorName || home.supervisorId)) || 'Not assigned yet';
   const subject = (home && home.subject) || 'Subject not set';
-  const stageName = pathwayStage(home);
-  const stageLabel = stageName === 'mid' ? 'Mid' : (stageName === 'late' ? 'Late' : 'Early');
-  const cohort = home && home.cohort ? 'Cohort ' + home.cohort : '';
-  const chip = ['Pathway · ' + stageLabel, cohort].filter(Boolean).join(' · ');
-  return `<section class="ee-identity" aria-label="Subject and supervisor"><div class="ee-who"><div class="ee-avatar" aria-hidden="true">${escapeHtml(initials(name))}</div><div><div class="ee-kicker">Supervisor</div><div class="ee-identity-name">${escapeHtml(name)}</div></div></div><div><div class="ee-kicker">EE subject</div><div class="ee-identity-name">${escapeHtml(subject)}</div></div>${chip ? `<span class="chip">${escapeHtml(chip)}</span>` : ''}</section>`;
-}
-
-function nextMilestoneHtml(home) {
-  const next = home && home.templates ? nextIncomplete(home) : null;
-  if (!next || !next.template) {
-    return `<section class="ee-next" aria-label="Next journey milestone"><div><p class="eyebrow">Next milestone</p><h2>Official milestones are complete</h2><p>Open the journey if you still want to add a to-do.</p></div><button type="button" class="button secondary" data-open-ee-page="1">View journey</button></section>`;
-  }
-  const title = milestoneTitleText(next.template, next.item);
-  const phase = phaseLabel(home, next);
-  const due = next.item ? milestoneDueLabel(next.item.DueDate, next.item.DueTime) : '';
-  const detail = milestoneDescriptionText(next.template, next.item) || 'This is your next step.';
-  const box = dateBox(next.item && next.item.DueDate);
-  return `<section class="ee-next" aria-label="Next journey milestone">${box}<div><p class="eyebrow">Next milestone${phase ? ' · ' + escapeHtml(phase) : ''}</p><h2>${escapeHtml(title)} ${milestoneOwnerTag(next.template.mOwner)}</h2><p>${escapeHtml(detail)}</p>${due ? `<p>Due ${escapeHtml(due)}</p>` : ''}</div><button type="button" class="button secondary" data-open-ee-page="1">View journey</button></section>`;
-}
-
-function phaseLabel(home, next) {
-  const phaseId = milestonePhaseId(next.template, next.item);
-  const phases = (home && home.phases) || [];
-  const index = phases.findIndex(function(phase) { return phase && phase.phaseId === phaseId; });
-  if (index >= 0) return 'Phase ' + (index + 1);
-  const match = phases.filter(function(phase) { return phase && phase.phaseId === phaseId; })[0];
-  return match ? (match.phaseTitle || '') : '';
-}
-
-function dateBox(value) {
-  const parts = dateParts(value);
-  if (!parts) return '';
-  return `<div class="ee-datebox" aria-hidden="true"><div class="ee-date-mo">${escapeHtml(parts.label)}</div><div class="ee-date-dy">${parts.day}</div><div class="ee-date-wd">${escapeHtml(parts.weekday)}</div></div>`;
+  const interdisciplinary = !!(home && home.interdisciplinary);
+  const second = interdisciplinary ? String((home && home.interdisciplinarySubject) || '').trim() : '';
+  const tag = interdisciplinary ? '<span class="chip">interdisciplinary</span>' : '';
+  const secondHtml = second ? `<div><div class="ee-kicker">Second subject</div><div class="ee-identity-name">${escapeHtml(second)}</div></div>` : '';
+  return `<section class="ee-identity" aria-label="Student and supervisor"><div class="ee-who"><div class="ee-avatar" aria-hidden="true">${escapeHtml(initials(student))}</div><div><div class="ee-kicker">Student</div><div class="ee-identity-name">${escapeHtml(student)}</div></div></div><div><div class="ee-kicker">Supervisor</div><div class="ee-identity-name">${escapeHtml(supervisor)}</div></div><div><div class="ee-kicker">EE subject</div><div class="ee-identity-name">${escapeHtml(subject)}</div></div>${tag}${secondHtml}</section>`;
 }
 
 function initials(name) {

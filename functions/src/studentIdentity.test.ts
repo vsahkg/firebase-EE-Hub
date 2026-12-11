@@ -72,6 +72,15 @@ test('saving a cohort member copies Student Number and Student Email onto the st
   const kept = keepPublishedSubject({ StudentId: login, DisplayName: 'Jamie Wong' }, user);
   assert.equal(kept.subject, 'History');
   assert.equal(keepPublishedSubject({ StudentId: login, subject: 'Art' }, user).subject, 'Art');
+  docs.set(login, {
+    ...docs.get(login),
+    interdisciplinary: true,
+    InterdisciplinarySubject: 'Theatre',
+  });
+  const tagged = keepPublishedSubject({ StudentId: login, DisplayName: 'Jamie Wong', subject: 'History' }, docs.get(login));
+  assert.equal(tagged.interdisciplinary, true);
+  assert.equal(tagged.interdisciplinarySubject, 'Theatre');
+  assert.equal(keepPublishedSubject({ StudentId: login, interdisciplinary: false, interdisciplinarySubject: '' }, docs.get(login)).interdisciplinary, false);
   assert.equal(await syncStudentUserFromMember(store as unknown as Store, {
     StudentId: 'missing@vsa.example.edu',
     'Student Number': '20260002',

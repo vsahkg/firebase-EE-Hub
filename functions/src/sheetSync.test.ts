@@ -284,6 +284,8 @@ test('sheet ingest keeps a published subject when the column is absent', async (
   const store = app.store as unknown as ReturnType<typeof memory>;
   const member = (await store.listMembers('2026'))[0];
   member.subject = 'History';
+  member.interdisciplinary = true;
+  member.interdisciplinarySubject = 'Theatre';
   await store.setMember('2026', STUDENT, member);
   await store.set(COLLECTIONS.studentUsers, STUDENT, {
     StudentId: STUDENT,
@@ -299,8 +301,12 @@ test('sheet ingest keeps a published subject when the column is absent', async (
   };
   await applySheetIngest(app, SHEET, ['cohortMembers'], true, { workbook: workbook([roster]) });
   assert.equal((await store.listMembers('2026'))[0].subject, 'History');
+  assert.equal((await store.listMembers('2026'))[0].interdisciplinary, true);
+  assert.equal((await store.listMembers('2026'))[0].interdisciplinarySubject, 'Theatre');
   assert.equal((await store.listMembers('2026'))[0].Surname, 'Wong-Li');
   assert.equal((await store.get(COLLECTIONS.studentUsers, STUDENT))?.subject, 'History');
+  assert.equal((await store.get(COLLECTIONS.studentUsers, STUDENT))?.interdisciplinary, true);
+  assert.equal((await store.get(COLLECTIONS.studentUsers, STUDENT))?.interdisciplinarySubject, 'Theatre');
 
   const users: SheetGrid = {
     title: 'USERS-STUDENTS',
@@ -313,6 +319,8 @@ test('sheet ingest keeps a published subject when the column is absent', async (
   const user = await store.get(COLLECTIONS.studentUsers, STUDENT);
   assert.equal(user?.DisplayName, 'Jamie Wong');
   assert.equal(user?.subject, 'History');
+  assert.equal(user?.interdisciplinary, true);
+  assert.equal(user?.interdisciplinarySubject, 'Theatre');
 });
 
 test('roster ingest keeps eeActive when the sheet has no column for it', async () => {

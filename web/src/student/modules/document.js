@@ -10,8 +10,19 @@ export const id = 'document';
 export function render(home, context) {
   const slot = context && context.slot;
   if (slot && slot !== 'primary') return renderCompact(home);
-  return `<h2>${home && home.staffView ? 'Documents' : 'Essay Doc'}</h2>
-    <div class="docs-layout">${renderFolderCard(home)}${renderEssayCard(home)}</div>`;
+  return renderStatsHost(home);
+}
+
+function renderStatsHost(home) {
+  const url = safeUrl(home && home.links && home.links.doc);
+  if (!url) {
+    return '<div class="empty" id="essay-stats"><p>Your essay Doc has not been created yet.</p><p class="muted">When it is ready, Open essay Doc in the header opens the same Google Doc.</p></div>';
+  }
+  return `<div id="essay-stats">${statsFold('<p class="muted">Reading the Google Doc…</p>')}</div>`;
+}
+
+function statsFold(body) {
+  return `<details class="doc-stats-fold"><summary>Writing stats</summary><div class="doc-stats-body">${body}</div></details>`;
 }
 
 export function mount(host, home, context) {
@@ -62,7 +73,7 @@ export function paintEssayAnalytics(home) {
   const key = essayAnalyticsKey(home);
   const cached = state.essayAnalytics;
   if (cached && cached.key === key && cached.stats && cached.stats.ok && Date.now() - cached.at < 600000) {
-    host.innerHTML = renderEssayStats(cached.stats);
+    paintStatsHost(host, renderEssayStats(cached.stats));
     const cachedTitle = document.getElementById('essay-doc-title');
     if (cachedTitle && cached.stats.title) cachedTitle.textContent = cached.stats.title;
     return;
@@ -73,25 +84,33 @@ export function paintEssayAnalytics(home) {
   request.then(function(stats) {
     if (host.isConnected === false) return;
     if (stats && stats.ok) state.essayAnalytics = { key: key, at: Date.now(), stats: stats };
-    host.innerHTML = renderEssayStats(stats || {});
+    paintStatsHost(host, renderEssayStats(stats || {}));
     const title = document.getElementById('essay-doc-title');
     if (title && stats && stats.title) title.textContent = stats.title;
   }).catch(function(error) {
     if (host.isConnected === false || isStale(error)) return;
     const message = error && error.message ? error.message : String(error);
-    host.innerHTML = '<p class="notice error">' + escapeHtml(message) + '</p>';
+    paintStatsHost(host, statsFold('<p class="notice error">' + escapeHtml(message) + '</p>'));
   });
+}
+
+function paintStatsHost(host, html) {
+  const open = !!(host.querySelector('details') && host.querySelector('details').open);
+  host.innerHTML = html;
+  if (!open) return;
+  const details = host.querySelector('details');
+  if (details) details.open = true;
 }
 
 export function renderEssayStats(stats) {
   if (!stats || !stats.ok) {
     if (stats && stats.reason === 'missing') {
-      return '<div class="empty"><p>Your essay Doc has not been created yet.</p></div>';
+      return statsFold('<div class="empty"><p>Your essay Doc has not been created yet.</p></div>');
     }
     if (stats && (stats.reason === 'config' || stats.reason === 'auth')) {
-      return '<p class="muted">' + escapeHtml(stats.message || 'Word count and edit history are not available yet.') + '</p>';
+      return statsFold('<p class="muted">' + escapeHtml(stats.message || 'Word count and edit history are not available yet.') + '</p>');
     }
-    return '<p class="notice error">' + escapeHtml((stats && stats.message) || 'The EE Hub could not read this document.') + '</p>';
+    return statsFold('<p class="notice error">' + escapeHtml((stats && stats.message) || 'The EE Hub could not read this document.') + '</p>');
   }
   const lastEdit = formatLastEdit(stats.lastEdit);
   const streak = stats.streak === null || stats.streak === undefined
@@ -116,7 +135,7 @@ export function renderEssayStats(stats) {
   const range = (stats.months || []).map(function(month) { return month.label; }).filter(Boolean);
   const heatmapLabel = 'Edit activity' + (range.length ? ' from ' + range[0] + (range.length > 1 ? ' to ' + range[range.length - 1] : '') : '') + '. Darker green means more edits.';
   const historyNote = stats.revisionsLoaded ? '' : '<p class="muted doc-hint">Edit history is not available for this document yet.</p>';
-  return `<div class="doc-stats">
+  return statsFold(`<div class="doc-stats">
       <div class="doc-stat"><b>${formatCount(stats.wordCount)}</b><span>Current words</span></div>
       <div class="doc-stat" title="Change since about one day ago"><b>${formatWordDelta(stats.wordsDay)}</b><span>Words, last day</span></div>
       <div class="doc-stat" title="Change since about one week ago"><b>${formatWordDelta(stats.wordsWeek)}</b><span>Words, last week</span></div>
@@ -127,5 +146,5 @@ export function renderEssayStats(stats) {
     ${hint}
     <div class="heatmap-head"><strong>Edit activity</strong><div class="heatmap-legend" aria-hidden="true"><span>Less</span><i class="heat-cell"></i><i class="heat-cell lvl-1"></i><i class="heat-cell lvl-2"></i><i class="heat-cell lvl-3"></i><i class="heat-cell lvl-4"></i><span>More</span></div></div>
     ${weeks ? `<div class="heatmap" style="--weeks:${weeks}" role="img" aria-label="${escapeHtml(heatmapLabel)}"><div class="heatmap-months">${months}</div><div class="heatmap-plot"><div class="heatmap-days" aria-hidden="true"><span>M</span><span>W</span><span>F</span></div><div class="heatmap-grid">${cells}</div></div></div>` : ''}
-    ${historyNote}`;
+    ${historyNote}`);
 }

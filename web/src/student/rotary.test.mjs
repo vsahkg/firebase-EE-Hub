@@ -39,6 +39,8 @@ const home = {
 test('essay stats show weekly edit streaks and omit the unavailable open count', () => {
   const stats = { ok: true, wordCount: 123, wordsDay: 4, wordsWeek: -2, streak: 3, weeklyStreak: 2, revisionsLoaded: true };
   const html = renderEssayStats(stats);
+  assert.match(html, /<details class="doc-stats-fold">/);
+  assert.doesNotMatch(html, /<details[^>]* open/);
   assert.match(html, /<b>2 weeks<\/b><span>Weekly streak<\/span>/);
   assert.match(html, /<b>3 days<\/b><span>Edit streak<\/span>/);
   assert.match(html, /including edits by collaborators/);
@@ -64,6 +66,7 @@ test('the rotary wraps and the strip offsets keep 3 and 4 the same width', () =>
   assert.equal(stripOffset(4, 'alt'), -2 / 3);
   assert.equal(stripOffset(3, 'alt'), 0);
   assert.deepEqual(studentViewsForPage(0), ['document']);
+  assert.deepEqual(studentViewsForPage(1), ['journey']);
   assert.deepEqual(studentViewsForPage(4), ['document', 'supervisor']);
 });
 
@@ -197,8 +200,33 @@ test('the stage markup is five panes and the embedded doc is 90vh', async () => 
   assert.match(html, /Supervisor Chat/);
   assert.match(html, /class="gdoc-frame"/);
   assert.match(html, /Working draft/);
-  assert.match(html, /View journey/);
-  assert.match(html, /id="my-activity"/);
+  assert.match(html, /aria-label="Student and supervisor"/);
+  assert.match(html, /<details class="doc-stats-fold">/);
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.doesNotMatch(html, /View journey/);
+  assert.doesNotMatch(html, /id="my-activity"/);
+  assert.doesNotMatch(html, /Essay Doc/);
+  assert.doesNotMatch(html, /interdisciplinary/);
+  const tagged = views.studentStageHtml(Object.assign({}, home, {
+    displayName: 'Jane Doe',
+    supervisorName: 'Priya Shah',
+    subject: 'History',
+    interdisciplinary: true,
+    interdisciplinarySubject: 'Theatre',
+  }), 0, false);
+  assert.match(tagged, /Jane Doe/);
+  assert.match(tagged, /Priya Shah/);
+  assert.match(tagged, />History</);
+  assert.match(tagged, />interdisciplinary</);
+  assert.match(tagged, />Theatre</);
+  const single = views.studentStageHtml(Object.assign({}, home, {
+    displayName: 'Jane Doe',
+    subject: 'History',
+    interdisciplinary: false,
+    interdisciplinarySubject: 'Theatre',
+  }), 0, false);
+  assert.doesNotMatch(single, /interdisciplinary/);
+  assert.doesNotMatch(single, />Theatre</);
   assert.doesNotMatch(html, /Earlier|Later/);
   const css = fs.readFileSync(new URL('../styles/app.css', import.meta.url), 'utf8');
   assert.match(css, /\.gdoc-frame\s*\{[^}]*height:\s*90vh/);
